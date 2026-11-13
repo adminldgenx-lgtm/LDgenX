@@ -4,12 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { pagePaths, redirects } from './src/lib/pages';
 
-// The client area and the administration are a second application (portal.html), served for
-// every address under /espace and /admin. The development server always serves it; a build
-// includes it by default; LDGENX_PORTAL=0 produces a public-site-only build.
 const portalPath = /^\/(espace|admin)(\/|$)/;
 
 export default defineConfig(({ isSsrBuild, mode }) => {
@@ -24,14 +20,10 @@ export default defineConfig(({ isSsrBuild, mode }) => {
     );
   return {
     // Vite's development router remains client-rendered. The production preview
-    // serves each route's generated document through the middleware below; the
-    // development server makes the crawler files (sitemaps, robots.txt, llms.txt)
-    // on request, as the build writes them.
+    // serves each route's generated document through the middleware below.
     appType: 'spa',
     define: {
-      'import.meta.env.VITE_PORTAL_ENABLED': JSON.stringify(
-        withPortal ? '1' : '0',
-      ),
+      'import.meta.env.VITE_PORTAL_ENABLED': JSON.stringify(withPortal ? '1' : '0'),
     },
     plugins: [
       react(),
@@ -55,56 +47,6 @@ export default defineConfig(({ isSsrBuild, mode }) => {
             )
               req.url = `/portal.html${url.search}`;
             next();
-          });
-        },
-      },
-      {
-        name: 'ldgenx-crawler-files',
-        configureServer(server) {
-          server.middlewares.use(async (req, res, next) => {
-            const path = new URL(req.url || '/', 'http://localhost').pathname;
-            if (
-              !/^\/(sitemap\.xml|sitemaps\/[a-z]+\.xml|robots\.txt|llms(-full)?\.txt)$/.test(
-                path,
-              )
-            )
-              return next();
-            try {
-              const entry = await server.ssrLoadModule('/src/entry-server.tsx');
-              await entry.ready;
-              const tools = await import(
-                pathToFileURL(resolve('scripts/crawler-files.mjs')).href
-              );
-              // Dates of the last build; pictures from a render of each page, for the sitemaps.
-              const dates = JSON.parse(
-                await readFile(resolve('data/lastmod.json'), 'utf8').catch(
-                  () => '{}',
-                ),
-              );
-              const imagesOf: Record<string, string[]> = {};
-              if (path.startsWith('/sitemaps/'))
-                for (const page of entry.pages)
-                  imagesOf[page.path] = tools.imageSet(
-                    tools.mainOf(entry.render(page.path).html),
-                  );
-              const files = tools.crawlerFiles({
-                pages: entry.pages,
-                catalogs: entry.catalogs,
-                company: entry.company,
-                dates,
-                imagesOf,
-                today: new Date().toISOString().slice(0, 10),
-              });
-              const body = files[path.slice(1)];
-              if (body === undefined) return next();
-              res.setHeader(
-                'Content-Type',
-                `${path.endsWith('.xml') ? 'application/xml' : 'text/plain'}; charset=utf-8`,
-              );
-              res.end(body);
-            } catch (error) {
-              next(error);
-            }
           });
         },
       },
