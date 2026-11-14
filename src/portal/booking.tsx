@@ -1,7 +1,7 @@
 // Appointments seen from the client's side and the visitor's: choosing a format, a day in a month
 // calendar and a free time, then sending the request. The calendar and the time list also serve
 // to change an appointment, and the team uses them to answer a request with another time.
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CalendarPlus,
@@ -206,13 +206,21 @@ function useMonthSlots(typeId: string | null, month: DayKey, hostId: string, ign
   );
   const byDay = useMemo(() => {
     const map = new Map<DayKey, Slot[]>();
+    // An old response must never leave times selectable while a fresh check
+    // is pending or has failed (for example, when Google Agenda is unavailable).
+    if (slots.loading || slots.error) return map;
     for (const s of slots.data ?? []) {
       const key = teamDay(Date.parse(s.start));
       map.set(key, [...(map.get(key) ?? []), s]);
     }
     return map;
-  }, [slots.data]);
-  return { byDay, loading: slots.loading };
+  }, [slots.data, slots.loading, slots.error]);
+  return {
+    byDay,
+    loading: slots.loading,
+    error: slots.error,
+    reload: slots.reload,
+  };
 }
 
 /** A month calendar and the free times of the chosen day, for one format. */
@@ -232,11 +240,13 @@ export function SlotPicker({
   const { t, date } = useI18n();
   const [month, setMonth] = useState(() => monthStart(teamDay(Date.now())));
   const [day, setDay] = useState<DayKey | null>(null);
-  const { byDay, loading } = useMonthSlots(typeId, month, hostId, ignore);
+  const { byDay, loading, error, reload } = useMonthSlots(typeId, month, hostId, ignore);
   const available = new Set(byDay.keys());
   const daySlots = day ? (byDay.get(day) ?? []) : [];
   // A slot taken meanwhile (by someone else, live) is no longer offered.
-  const gone = !!selected && !!day && !loading && !daySlots.some((s) => s.start === selected.start);
+  const gone =
+    !!selected &&
+    (loading || !!error || (!!day && !daySlots.some((s) => s.start === selected.start)));
   useEffect(() => {
     if (gone) onPick(null);
   }, [gone, onPick]);
@@ -258,8 +268,15 @@ export function SlotPicker({
         loading={loading}
       />
       <div className="p-booking-slots">
-        {loading && !available.size ? (
+        {loading ? (
           <Loading lines={4} />
+        ) : error ? (
+          <div className="p-empty" data-tone="error" role="alert">
+            <p>{t.errors[error.code] ?? t.errors.network}</p>
+            <Button variant="secondary" onClick={reload}>
+              {t.common.retry}
+            </Button>
+          </div>
         ) : !available.size ? (
           <p className="p-muted">{t.booking.noSlotsMonth}</p>
         ) : day ? (
@@ -338,6 +355,8 @@ export function RequestFlow({
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState<Appointment | null>(null);
   const [round, setRound] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const sending = useRef(false);
 
   if (config.error) return <ErrorNote onRetry={config.reload} />;
   if (!config.data) return <Loading lines={4} />;
@@ -358,9 +377,12 @@ export function RequestFlow({
   };
 
   const send = async () => {
+    if (sending.current) return;
     setTried(true);
     if (!slot || !type) return;
     if (!user && Object.values(guestErrors).some(Boolean)) return;
+    sending.current = true;
+    setSubmitting(true);
     try {
       const appointment = await api.requestAppointment({
         typeId: type.id,
@@ -376,6 +398,9 @@ export function RequestFlow({
         setSlot(null);
         setStep(1);
       } else run(() => Promise.reject(error));
+    } finally {
+      sending.current = false;
+      setSubmitting(false);
     }
   };
 
@@ -393,6 +418,7 @@ export function RequestFlow({
         <p>
           {type.label[locale]} · {fill(t.booking.minutes, { minutes: type.minutes })}
         </p>
+        <p className="p-muted">{fill(t.booking.withHost, { name: 'LDgenX' })}</p>
         <p className="p-muted">
           {confirmed
             ? t.booking.confirmedText
@@ -520,6 +546,7 @@ export function RequestFlow({
             <span className="p-muted">
               {type.label[locale]} · {fill(t.booking.minutes, { minutes: type.minutes })}
             </span>
+            <span className="p-muted">{fill(t.booking.withHost, { name: 'LDgenX' })}</span>
           </div>
           {!user && (
             <div className="p-grid-2">
@@ -608,7 +635,7 @@ export function RequestFlow({
             </label>
           )}
           <div className="p-form-actions">
-            <Button type="submit" busy={busy}>
+            <Button type="submit" busy={busy || submitting}>
               {auto ? t.booking.sendAuto : t.booking.send}
             </Button>
           </div>

@@ -151,6 +151,17 @@ export function validateBooking(c: BookingConfig) {
     if (typeof h.bookable !== 'boolean' || !/^#[\da-f]{6}$/i.test(h.colour))
       throw new PortalError('invalid_input');
   }
+  if (
+    c.bookingHostIds !== undefined &&
+    (!Array.isArray(c.bookingHostIds) ||
+      c.bookingHostIds.length === 0 ||
+      c.bookingHostIds.length > c.hosts.length ||
+      new Set(c.bookingHostIds).size !== c.bookingHostIds.length ||
+      c.bookingHostIds.some(
+        (id) => !c.hosts.some((h) => h.id === id && h.bookable),
+      ))
+  )
+    throw new PortalError('invalid_input');
   for (const r of c.rules) {
     integer(r.weekday, 0, 6);
     if (
@@ -279,6 +290,14 @@ export class PortalService {
   private async config() {
     return this.db.setting<BookingConfig>('booking');
   }
+  private onlineBookingConfig(config: BookingConfig): BookingConfig {
+    if (this.user?.role === 'admin' || config.bookingHostIds === undefined)
+      return config;
+    return {
+      ...config,
+      hosts: config.hosts.filter((h) => config.bookingHostIds!.includes(h.id)),
+    };
+  }
   private async withGoogleBusy(
     config: BookingConfig,
     from: number,
@@ -308,7 +327,7 @@ export class PortalService {
     hostId?: string,
     ignore?: string,
   ) {
-    const config = await this.config();
+    const config = this.onlineBookingConfig(await this.config());
     const at = Date.parse(date(start));
     const slot = computeSlots(
       await this.withGoogleBusy(config, at, at + DAY),
@@ -713,6 +732,7 @@ export class PortalService {
     for (const k of [
       'types',
       'hosts',
+      'bookingHostIds',
       'rules',
       'blocks',
       'bufferMinutes',
@@ -746,7 +766,7 @@ export class PortalService {
     hostId?: string,
     ignore?: string,
   ) {
-    const c = await this.config(),
+    const c = this.onlineBookingConfig(await this.config()),
       t = c.types.find((t) => t.id === typeId);
     if (!t || (!t.public && !this.user)) return [];
     if (ignore) await this.appointment(ignore);

@@ -147,6 +147,8 @@ export interface TimeBlock {
 export interface BookingConfig {
   types: AppointmentType[];
   hosts: Host[];
+  /** Hosts eligible for visitor/client bookings. Omitted: every bookable host. Admin scheduling stays independent. */
+  bookingHostIds?: string[];
   rules: WeeklyRule[];
   blocks: TimeBlock[];
   /** Kept free between two appointments. */

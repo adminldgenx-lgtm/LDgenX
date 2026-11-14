@@ -17,6 +17,7 @@ import type {
   Activity,
   Appointment,
   BookingConfig,
+  TimeBlock,
   User,
 } from '../supabase/functions/_shared/types.ts';
 const iso = (key: string, hour: number, minute = 0) =>
@@ -182,6 +183,101 @@ test('malformed scheduling settings cannot cause unbounded slot generation', () 
       }),
     { code: 'invalid_input' },
   );
+});
+test('online booking hosts must be a nonempty, unique subset of bookable hosts when configured', () => {
+  validateBooking(config());
+  validateBooking({ ...config(), bookingHostIds: ['emilie'] });
+  for (const bookingHostIds of [[], ['unknown'], ['maxime'], ['emilie', 'emilie'], null, 'emilie'])
+    assert.throws(
+      () => validateBooking({ ...config(), bookingHostIds } as BookingConfig),
+      { code: 'invalid_input' },
+    );
+});
+function onlineBookingFixture() {
+  const c = { ...config(), bookingHostIds: ['emilie'], minNoticeHours: 0 };
+  const now = Date.now();
+  const [slot] = computeSlots(c, [], 'decouverte', now + 2 * DAY, now + 10 * DAY, now);
+  assert(slot);
+  const appointments = new Map<string, Appointment>();
+  const busy: TimeBlock[] = [];
+  const repo = {
+    setting: async () => structuredClone(c),
+    setSetting: async (_key: string, value: BookingConfig) => Object.assign(c, structuredClone(value)),
+    externalBusy: async () => structuredClone(busy),
+    get: async (kind: string, id: string) => kind === 'profiles'
+      ? structuredClone(user)
+      : structuredClone(appointments.get(id) ?? null),
+    list: async (kind: string) => kind === 'appointments' ? structuredClone([...appointments.values()]) : [],
+    put: async (kind: string, value: Appointment) => {
+      if (kind === 'appointments') appointments.set(value.id, structuredClone(value));
+    },
+    email: async () => {},
+  } as unknown as Repository;
+  return { c, repo, slot, appointments, busy };
+}
+test('website and client slots require Emilie even when another host is free', async () => {
+  const { repo, slot, busy } = onlineBookingFixture();
+  busy.push({ id: 'emilie-busy', hostId: 'emilie', start: slot.start, end: slot.end, reason: 'Google Calendar' });
+  const to = new Date(Date.parse(slot.start) + HOUR).toISOString();
+  for (const person of [null, structuredClone(user)]) {
+    const svc = new PortalService(repo, person);
+    assert(!(await svc.availableSlots('decouverte', slot.start, to)).some((s) => s.start === slot.start));
+    assert.deepEqual(await svc.availableSlots('decouverte', slot.start, to, 'maeva'), []);
+    await assert.rejects(svc.requestAppointment({
+      typeId: 'decouverte', start: slot.start, topic: '',
+      guest: { name: 'Test Guest', email: 'guest@example.invalid', organisation: '', phone: '' },
+    }), { code: 'slot_taken' });
+    await assert.rejects(svc.requestAppointment({
+      typeId: 'decouverte', start: slot.start, hostId: 'maeva', topic: '',
+      guest: { name: 'Test Guest', email: 'guest@example.invalid', organisation: '', phone: '' },
+    }), { code: 'slot_taken' });
+  }
+});
+test('online bookings assign Emilie and clients cannot choose another host for a change', async () => {
+  for (const person of [null, structuredClone(user)]) {
+    const { repo, slot, appointments } = onlineBookingFixture();
+    const svc = new PortalService(repo, person);
+    const to = new Date(Date.parse(slot.start) + HOUR).toISOString();
+    const slots = await svc.availableSlots('decouverte', slot.start, to);
+    assert.deepEqual(slots[0].hostIds, ['emilie']);
+    await assert.rejects(svc.requestAppointment({
+      typeId: 'decouverte', start: slot.start, hostId: 'maeva', topic: '',
+      guest: { name: 'Test Guest', email: 'guest@example.invalid', organisation: '', phone: '' },
+    }), { code: 'slot_taken' });
+    const requested = await svc.requestAppointment({
+      typeId: 'decouverte', start: slot.start, topic: '',
+      guest: { name: 'Test Guest', email: 'guest@example.invalid', organisation: '', phone: '' },
+    });
+    assert.equal(requested.hostId, 'emilie');
+    assert.equal(appointments.get(requested.id)?.hostId, 'emilie');
+    if (person) {
+      await assert.rejects(svc.requestChange(requested.id, slot.start, 'maeva'), { code: 'slot_taken' });
+      // Older appointments assigned by the team also move through the current online policy.
+      appointments.set(requested.id, { ...requested, hostId: 'maeva' });
+      assert.equal((await svc.requestChange(requested.id, slot.start)).hostId, 'emilie');
+    }
+  }
+});
+test('Emilie-only online policy leaves administrator scheduling and legacy configurations intact', async () => {
+  const { c, repo, slot, busy } = onlineBookingFixture();
+  const admin = { ...structuredClone(user), role: 'admin' as const, status: 'active' as const };
+  busy.push({ id: 'emilie-busy', hostId: 'emilie', start: slot.start, end: slot.end, reason: 'Google Calendar' });
+  const svc = new PortalService(repo, admin);
+  const to = new Date(Date.parse(slot.start) + HOUR).toISOString();
+  assert((await svc.availableSlots('decouverte', slot.start, to, 'maeva')).some((s) => s.start === slot.start));
+  const scheduled = await svc.scheduleAppointment({
+    typeId: 'decouverte', start: slot.start, hostId: 'maeva', clientId: user.id, guest: null,
+    topic: '', meetingUrl: '',
+  });
+  assert.equal(scheduled.hostId, 'maeva');
+  // Persisting unrelated admin settings retains the online policy.
+  assert.deepEqual((await svc.updateBookingConfig({ bufferMinutes: 15 })).bookingHostIds, ['emilie']);
+  await svc.updateBookingConfig({ bookingHostIds: ['maeva', 'emilie'] });
+  assert.deepEqual(c.bookingHostIds, ['maeva', 'emilie']);
+  delete (c as BookingConfig).bookingHostIds;
+  busy.length = 0;
+  const legacy = await new PortalService(repo, null).availableSlots('decouverte', slot.start, to);
+  assert(legacy[0].hostIds.includes('damien'));
 });
 test('clients cannot promote themselves, read another conversation or change its appointment', async () => {
   let written: User | undefined;

@@ -88,6 +88,10 @@ function AvailabilityForm({ config }: { config: BookingConfig }) {
   const { run, busy } = useAction();
   const [form, setForm] = useState(config);
   const [newDay, setNewDay] = useState('');
+  const onlineHosts = config.bookingHostIds
+    ?.map((id) => config.hosts.find((host) => host.id === id)?.name)
+    .filter(Boolean)
+    .join(', ');
   const setType = (
     id: string,
     patch: Partial<BookingConfig['types'][number]>,
@@ -126,6 +130,8 @@ function AvailabilityForm({ config }: { config: BookingConfig }) {
   const save = () => {
     const patch: Partial<BookingConfig> = { ...form };
     delete patch.blocks;
+    // Online booking routing is configured separately; this form only edits availability.
+    delete patch.bookingHostIds;
     return run(() => api.updateBookingConfig(patch), t.common.saved);
   };
   const numberSelect = (
@@ -167,6 +173,17 @@ function AvailabilityForm({ config }: { config: BookingConfig }) {
       </Card>
 
       <Card title={t.settings.openings}>
+        {config.bookingHostIds && (
+          <p className="p-help">
+            {onlineHosts
+              ? locale === 'fr'
+                ? `Rendez-vous en ligne avec LDgenX : disponibilités de ${onlineHosts}. Les autres personnes restent disponibles pour la planification interne.`
+                : `Online appointments with LDgenX use the availability of ${onlineHosts}. Other team members remain available for internal scheduling.`
+              : locale === 'fr'
+                ? 'Les réservations en ligne avec LDgenX sont désactivées. Les personnes restent disponibles pour la planification interne.'
+                : 'Online appointments with LDgenX are disabled. Team members remain available for internal scheduling.'}
+          </p>
+        )}
         <div className="p-openings">
           {form.hosts.map((h) => (
             <section key={h.id} className="p-opening-host">
