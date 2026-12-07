@@ -515,6 +515,16 @@ export const ui = {
     ai: 'Certaines illustrations, la vidéo d’accueil et les portraits d’Emilie Delpuech et de Maxime Lambert ont été réalisés avec l’aide de l’intelligence artificielle, les portraits à partir de leurs photographies.',
     contact: 'Contacter LDgenX',
   },
+  analytics: {
+    settings: 'Préférences de mesure d’audience',
+    title: 'Mesure d’audience',
+    description: 'Avec votre accord, Google Analytics utilise des cookies pour compter les visites sur le site public. Vous pouvez modifier votre choix à tout moment en bas de page.',
+    privacy: 'Politique de confidentialité',
+    reject: 'Refuser',
+    accept: 'Accepter',
+    details: 'LDgenX SAS utilise Google Analytics 4 pour comprendre la fréquentation du site public, avec votre consentement. Google reçoit des informations sur les pages consultées, le navigateur, l’appareil et la provenance des visites. Les cookies Analytics identifient le navigateur et la session pour une durée maximale de 180 jours. Le navigateur mémorise votre choix pendant 180 jours. Pour le retirer, sélectionnez « Préférences de mesure d’audience » en bas de page, puis « Refuser ».',
+    google: 'Comment Google traite les données des sites qui utilisent ses services',
+  },
   privacy: {
     googleTitle: 'Connexion Google et Google Agenda',
     google: 'La connexion Google facultative transmet à Supabase les informations d’identité autorisées par Google (identifiant, nom et adresse e-mail) pour créer ou retrouver votre compte LDgenX. Elle ne donne pas accès à votre agenda. Une autorisation distincte, réservée à l’administration LDgenX, permet la synchronisation des rendez-vous : création d’agendas dédiés, envoi des horaires et du statut des rendez-vous ainsi que des créneaux bloqués, et lecture des plages occupées des agendas partagés et configurés. Les événements transmis indiquent le format, la personne concernée, les horaires, le statut, un lien vers leur fiche LDgenX et, selon les réglages, l’intitulé du créneau ou le lien de visioconférence. Le nom, l’organisation et le sujet du client restent privés par défaut ; un administrateur peut activer leur partage vers les agendas de travail autorisés. Les champs d’e-mail et de téléphone des clients ne sont pas exportés. Les agendas privés sont consultés uniquement pour leurs plages occupées, sans leurs titres ni descriptions. Les titres des événements ajoutés dans les agendas de travail dédiés à LDgenX peuvent être affichés dans le portail administrateur. Les jetons de la connexion Agenda sont chiffrés avant stockage côté serveur. Les données Google ne servent ni à la publicité ni à l’entraînement de modèles d’intelligence artificielle et ne sont utilisées que pour ces fonctions. Vous pouvez révoquer l’accès dans les paramètres de votre compte Google. L’administrateur peut déconnecter l’agenda dans le portail ; cette action efface les jetons enregistrés, sans supprimer les agendas et événements déjà créés. Pour demander la suppression de vos données, contactez LDgenX.',
@@ -524,7 +534,7 @@ export const ui = {
       'L’espace client facultatif utilise Supabase, dans la région Europe Ouest (Irlande), pour l’authentification, le profil, les échanges, les rendez-vous et les fichiers. Une session de connexion est conservée dans votre navigateur. Chaque client accède à ses propres données ; l’équipe LDgenX y accède pour assurer le service. La date de suppression automatique des fichiers est affichée dans l’espace client, sauf pour les documents conservés par l’équipe.',
     navigationTitle: 'Navigation',
     navigation:
-      'Ce site n’utilise ni outil de mesure d’audience, ni publicité, ni cookie de suivi, et la consultation du site public ne demande aucun compte. Les polices et les images sont servies depuis le site. Il est hébergé par Cloudflare, qui traite les données techniques nécessaires à l’affichage des pages et à leur sécurité, comme l’adresse IP.',
+      'La consultation du site public ne demande aucun compte. Les polices et les images sont servies depuis le site. Il est hébergé par Cloudflare, qui traite les données techniques nécessaires à l’affichage des pages et à leur sécurité, comme l’adresse IP.',
     formTitle: 'Formulaire de contact',
     form: 'Les informations saisies dans le formulaire sont transmises à l’équipe LDgenX via Supabase, dans la région Europe Ouest (Irlande), dans le seul but de répondre à votre demande. Elles ne sont pas enregistrées dans un stockage du navigateur.',
     mailtoTitle: 'Formulaire de contact',

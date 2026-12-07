@@ -765,6 +765,50 @@ h3 {
   color: var(--navy);
 }
 
+.analytics-consent {
+  position: fixed;
+  z-index: 20;
+  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  inset-block-end: max(1rem, env(safe-area-inset-bottom));
+  width: min(25rem, calc(100% - 2rem));
+  padding: clamp(1rem, 3vw, 1.4rem);
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--navy);
+  box-shadow: 0 8px 36px rgb(3 37 75 / 14%);
+  font-size: .875rem;
+  line-height: 1.55;
+}
+.analytics-consent h2 {
+  margin: 0 0 .45rem;
+  font-size: 1.125rem;
+}
+.analytics-consent p {
+  margin: 0 0 .9rem;
+}
+.analytics-consent a {
+  text-decoration: underline;
+}
+.analytics-consent-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: .625rem;
+}
+.analytics-consent-actions button {
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid var(--navy);
+  background: #fff;
+  color: var(--navy);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.analytics-consent-actions button:hover {
+  background: var(--navy);
+  color: #fff;
+}
+
 .footer-directory {
   padding-block: 28px 40px;
   border-top: 1px solid var(--line);

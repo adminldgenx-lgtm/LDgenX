@@ -131,24 +131,27 @@ await writeFile(
 );
 await writeFile(path.join(root, 'redirects.json'), JSON.stringify(redirects, null, 2));
 // Host rules (Cloudflare Pages reads this file). Every response carries the security headers:
-// the site loads nothing from other origins, runs no inline script (the JSON-LD blocks are data)
-// and cannot be framed. Then a long cache for fingerprinted assets, plain text for the
-// language-model files, which stay out of search results, as does the client area when built.
+// scripts come from approved origins and the site cannot be framed. Fingerprinted assets
+// get a long cache. Language-model files and the client area stay out of search results.
 // A header set by two matching rules would be joined, so each rule sets different headers.
 const contact = (buildEnv.VITE_CONTACT_ENDPOINT ?? '').trim();
 const supabase = (buildEnv.VITE_SUPABASE_URL ?? '').trim();
 const supabaseOrigin = /^https:\/\//.test(supabase) ? ` ${new URL(supabase).origin} ${new URL(supabase).origin.replace('https:', 'wss:')}` : '';
 const contactOrigin = /^https:\/\//.test(contact) ? ` ${new URL(contact).origin}` : '';
-const policy = [
+const gaEnabled = /^G-[A-Z0-9]+$/.test((buildEnv.VITE_GA_MEASUREMENT_ID ?? '').trim());
+const gaScript = gaEnabled ? ' https://www.googletagmanager.com' : '';
+const gaResources = gaEnabled ? `${gaScript} https://*.google-analytics.com` : '';
+const gaConnections = gaEnabled ? `${gaResources} https://*.google.com` : '';
+const contentPolicy = (isPublic) => [
   "default-src 'self'",
-  "script-src 'self'",
+  `script-src 'self'${isPublic ? gaScript : ''}`,
   "style-src 'self' 'unsafe-inline'",
   // Published pictures carry their production address, which previews must also load.
-  `img-src 'self' data: blob: https://www.ldgenx.fr${supabase ? ` ${new URL(supabase).origin}` : ''}`,
+  `img-src 'self' data: blob: https://www.ldgenx.fr${supabase ? ` ${new URL(supabase).origin}` : ''}${isPublic ? gaResources : ''}`,
   "font-src 'self'",
   `media-src 'self' blob:${supabase ? ` ${new URL(supabase).origin}` : ''}`,
   "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com",
-  `connect-src 'self'${contactOrigin}${supabaseOrigin}`,
+  `connect-src 'self'${contactOrigin}${supabaseOrigin}${isPublic ? gaConnections : ''}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -156,7 +159,7 @@ const policy = [
   'upgrade-insecure-requests',
 ].join('; ');
 const security = [
-  `Content-Security-Policy: ${policy}`,
+  `Content-Security-Policy: ${contentPolicy(true)}`,
   'Strict-Transport-Security: max-age=31536000',
   'X-Content-Type-Options: nosniff',
   'X-Frame-Options: DENY',
@@ -164,6 +167,9 @@ const security = [
   'Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
   'Cross-Origin-Opener-Policy: same-origin',
 ];
+const portalPolicy = contentPolicy(false);
+const replacePolicy = (policy) => ['! Content-Security-Policy', `Content-Security-Policy: ${policy}`];
+const portalHeaders = ['X-Robots-Tag: noindex, nofollow', ...replacePolicy(portalPolicy)];
 const rules = [
   ['/*', security],
   // The public production domain is indexable; Pages addresses are previews/aliases.
@@ -176,18 +182,17 @@ const rules = [
   ['/llms-full.txt', ['Content-Type: text/plain; charset=utf-8', 'X-Robots-Tag: noindex']],
   ...(portal
     ? [
-        ['/portal.html', ['X-Robots-Tag: noindex, nofollow', 'Cache-Control: no-cache']],
-        ['/portal', ['X-Robots-Tag: noindex, nofollow', 'Cache-Control: no-cache']],
-        ['/espace', ['X-Robots-Tag: noindex, nofollow']],
-        ['/espace/*', ['X-Robots-Tag: noindex, nofollow']],
-        ['/admin', ['X-Robots-Tag: noindex, nofollow']],
+        ['/portal.html', [...portalHeaders, 'Cache-Control: no-cache']],
+        ['/portal', [...portalHeaders, 'Cache-Control: no-cache']],
+        ['/espace', portalHeaders],
+        ['/espace/*', portalHeaders],
+        ['/admin', portalHeaders],
         // Safari converts uploaded images with a WebAssembly encoder: allowed here and nowhere else.
         [
           '/admin/*',
           [
             'X-Robots-Tag: noindex, nofollow',
-            '! Content-Security-Policy',
-            `Content-Security-Policy: ${policy.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")}`,
+            ...replacePolicy(portalPolicy.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")),
           ],
         ],
       ]

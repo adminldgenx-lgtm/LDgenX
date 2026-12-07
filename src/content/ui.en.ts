@@ -519,6 +519,16 @@ export const ui = {
     ai: 'Some illustrations, the homepage video and the portraits of Emilie Delpuech and Maxime Lambert were made with the help of artificial intelligence, the portraits from their photographs.',
     contact: 'Contact LDgenX',
   },
+  analytics: {
+    settings: 'Analytics preferences',
+    title: 'Website analytics',
+    description: 'With your permission, Google Analytics uses cookies to count visits to the public website. You can change your choice at any time using the footer link.',
+    privacy: 'Privacy policy',
+    reject: 'Decline',
+    accept: 'Accept',
+    details: 'LDgenX SAS uses Google Analytics 4 to understand traffic on the public website with your consent. Google receives information about pages viewed, browsers, devices and traffic sources. Analytics cookies identify the browser and session for up to 180 days. Your browser remembers your choice for 180 days. To withdraw consent, select “Analytics preferences” in the footer, then “Decline”.',
+    google: 'How Google uses data from sites that use its services',
+  },
   privacy: {
     googleTitle: 'Google sign-in and Google Calendar',
     google: 'Optional Google sign-in provides Supabase with the identity information authorized by Google (identifier, name and email address) to create or find your LDgenX account. It does not grant calendar access. A separate authorization, restricted to LDgenX administrators, enables appointment synchronization: creating dedicated calendars, exporting appointment times and status as well as blocked times, and reading busy intervals from shared, configured calendars. Exported events include the format, staff member, times, status and a direct LDgenX record link, plus the blocked-time title or video meeting link according to the settings. Client name, organisation and subject remain private by default; an administrator may enable sharing with authorized work calendars. Client email and phone fields are not exported. Private calendars are queried only for busy intervals, without titles or descriptions. Titles of events added to the dedicated LDgenX work calendars may appear in the administrator portal. Calendar connection tokens are encrypted before server storage. Google data is used only for these features, never for advertising or training artificial intelligence models. You can revoke access in your Google account settings. Administrators can disconnect Calendar in the portal; this removes stored tokens without deleting previously created calendars and events. Contact LDgenX to request deletion of your data.',
@@ -528,7 +538,7 @@ export const ui = {
       'The optional client area uses Supabase in the Europe West (Ireland) region for authentication, profiles, conversations, appointments and files. A sign-in session is stored in your browser. Each client can access their own data; the LDgenX team can access it to provide the service. Files show their automatic deletion date in the client area, except documents kept by the team.',
     navigationTitle: 'Browsing',
     navigation:
-      'This site uses no audience analytics, no advertising and no tracking cookies, and browsing the public website requires no account. Fonts and images are served from the site. It is hosted by Cloudflare, which processes the technical data needed to deliver the pages and keep them secure, such as the IP address.',
+      'You can browse the public website without an account. Fonts and images are served from the site. It is hosted by Cloudflare, which processes the technical data needed to deliver the pages and keep them secure, such as the IP address.',
     formTitle: 'Contact form',
     form: 'The information entered in the form is passed on to the LDgenX team through Supabase in the Europe West (Ireland) region, for the sole purpose of answering your request. It is not stored in browser storage.',
     mailtoTitle: 'Contact form',

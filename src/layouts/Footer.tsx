@@ -1,5 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useMotionLevel } from '../components/motion';
+import { AnalyticsConsent } from '../components/AnalyticsConsent';
+import { analyticsEnabled } from '../lib/analytics';
 import { setMotionLevel } from '../lib/motion-preference';
 import { useCatalog, useRoutes, type Locale } from '../i18n';
 import { bases } from '../lib/routes';
@@ -124,6 +126,9 @@ export function Footer() {
           >
             {t.otherLanguage}
           </Link>
+          {analyticsEnabled && (
+            <AnalyticsConsent path={meta.noindex || meta.kind === 'not-found' ? undefined : meta.path} />
+          )}
           {/* Full or reduced animations, whatever the system asks; remembered on this browser. */}
           <button
             type="button"
