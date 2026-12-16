@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { useCatalog, useRoutes } from '../i18n';
 import { type PageMeta } from '../lib/pages';
 import { directContact } from '../lib/contact';
-import { analyticsEnabled } from '../lib/analytics';
 import {
   PageHero,
   Eyebrow,
@@ -360,13 +359,6 @@ export function PrivacyPage({ meta }: { meta: PageMeta }) {
         <div className="container legal-content">
           <h2>{t.navigationTitle}</h2>
           <p>{t.navigation}</p>
-          {analyticsEnabled && (
-            <>
-              <h2>{ui.analytics.title}</h2>
-              <p>{ui.analytics.details}</p>
-              <p><a href="https://policies.google.com/technologies/partner-sites">{ui.analytics.google}</a></p>
-            </>
-          )}
           <h2>{directContact ? t.formTitle : t.mailtoTitle}</h2>
           <p>{directContact ? t.form : t.mailto}</p>
           <p>{t.message}</p>
