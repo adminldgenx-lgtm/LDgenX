@@ -418,6 +418,7 @@ try {
     .setInputFiles("images/official/equipe-maxime.jpg");
   await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 30000 });
   await expect(page.locator("#cms-cover img")).toBeVisible();
+  assert.equal(await page.locator("#cms-cover img").evaluate((image) => getComputedStyle(image).objectFit), "contain");
   await page.getByRole("button", { name: "Utiliser cette trame", exact: true }).click();
   await page.locator(".tiptap p").first().click();
   await page.keyboard.type("Un premier paragraphe de contrôle assez long. ".repeat(4) + " L’ADN environnemental complète les observations.");

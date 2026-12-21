@@ -260,10 +260,10 @@ export function ResourcesPage({ meta }: { meta: PageMeta }) {
   const t = ui.resourcesPage;
   const [category, setCategory] = useState(t.all);
   const [query, setQuery] = useState('');
-  const categories = [t.all, ...new Set(resources.map((r) => r.category))];
+  const categories = [...new Set([t.all, ...resources.map((r) => r.category.trim()).filter(Boolean)])];
   const filtered = resources.filter(
     (r) =>
-      (category === t.all || r.category === category) &&
+      (category === t.all || r.category.trim() === category) &&
       `${r.title} ${r.intro} ${r.category} ${(r.keywords ?? []).join(" ")}`
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
@@ -338,6 +338,8 @@ export function ArticlePage({ meta }: { meta: PageMeta }) {
   const linked = linkArticleBody({ type: 'doc', content: [intro, ...original] }, index, meta.locale, meta.path);
   const [linkedIntro, ...linkedBody] = linked.body.content ?? [intro];
   const sections = linked.linked.size ? articleSections({ type: 'doc', content: linkedBody }) : r.sections;
+  const cover = content?.document.cover;
+  const fullCover = Boolean(cover && (!content?.legacyId || cover.mediaId));
   return (
     <>
       <PageHero meta={meta} eyebrow={r.category} title={r.title} intro={
@@ -345,8 +347,13 @@ export function ArticlePage({ meta }: { meta: PageMeta }) {
       } />
       <article className="detail-section">
         <div className="container">
-          <div className="article-wide-image">
-            <Photo name={r.image} alt="" eager />
+          <div className={`article-wide-image${fullCover ? ' cms-article-cover' : ''}`}>
+            <Photo
+              name={r.image}
+              alt={fullCover ? cover?.alt ?? '' : ''}
+              eager
+              sizes={fullCover ? '(max-width: 700px) 94vw, (max-width: 1200px) 92vw, 1100px' : undefined}
+            />
           </div>
           <div className="article-layout">
             <nav className="article-aside" aria-label={t.contents}>

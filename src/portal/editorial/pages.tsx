@@ -717,7 +717,7 @@ function DocumentEditor({
           {entry.kind !== "publication" && (
           <fieldset
             disabled={busy}
-            className="cms-panel cms-cover-panel"
+            className={`cms-panel cms-cover-panel${entry.kind === "article" ? " cms-article-cover-panel" : ""}`}
             id="cms-cover"
           >
             <div className="cms-section-head">

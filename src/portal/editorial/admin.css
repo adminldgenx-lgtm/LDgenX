@@ -231,6 +231,9 @@
   max-height: 280px;
   object-fit: cover;
 }
+.cms-article-cover-panel > img {
+  object-fit: contain;
+}
 .cms-cover-panel .cms-image-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;

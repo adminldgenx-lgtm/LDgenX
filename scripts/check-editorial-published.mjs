@@ -487,6 +487,39 @@ async function browserChecks() {
         await page.close();
       }
       const publicArticle = await open(context, "/ressources/controle", label);
+      const coverImage = publicArticle.locator(".cms-article-cover img");
+      await coverImage.evaluate((image) => image.decode());
+      assert(await coverImage.isVisible());
+      assert.equal(await coverImage.evaluate((image) => getComputedStyle(image).objectFit), "contain");
+      assert(await coverImage.evaluate((image) => {
+        const { width, height } = image.getBoundingClientRect();
+        return Math.abs(width / height - image.naturalWidth / image.naturalHeight) < 0.02;
+      }), "An article cover must keep its original proportions");
+      const proportionsPreserved = await coverImage.evaluate(async (image) => {
+        const attributes = ["src", "srcset", "width", "height"];
+        const original = attributes.map((name) => image.getAttribute(name));
+        try {
+          image.removeAttribute("srcset");
+          for (const [width, height] of [[1200, 400], [800, 800], [600, 1000]]) {
+            image.setAttribute("width", String(width));
+            image.setAttribute("height", String(height));
+            image.src = "data:image/svg+xml," + encodeURIComponent(
+              `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="green"/></svg>`
+            );
+            await image.decode();
+            const rect = image.getBoundingClientRect();
+            if (Math.abs(rect.width / rect.height - width / height) >= 0.02)
+              return false;
+          }
+          return true;
+        } finally {
+          attributes.forEach((name, i) => original[i] === null
+            ? image.removeAttribute(name)
+            : image.setAttribute(name, original[i]));
+          await image.decode();
+        }
+      });
+      assert(proportionsPreserved, "Landscape, square and portrait covers stay whole");
       assert.equal(await publicArticle.locator('.article-content a[href="/ressources/adn-environnemental-qa"]').textContent(), "ADN environnemental");
       assert(await publicArticle.locator('.cms-article-cta a[href*="/espace/reserver"]').isVisible());
       let inquiry;
@@ -516,6 +549,19 @@ async function browserChecks() {
       assert.equal(inquiry.sector, '');
       assert.equal(inquiry.locale, 'fr');
       await publicArticle.close();
+      const resources = await open(context, "/ressources", label);
+      assert(await resources.locator(".filters button").evaluateAll((buttons) =>
+        buttons.every((button) => button.textContent.trim())
+      ), "Articles without a category must not create an empty filter");
+      const card = resources.locator('a[href="/ressources/controle"] .cms-article-card-image img');
+      await card.evaluate((image) => image.decode());
+      assert(await card.isVisible());
+      assert.equal(await card.evaluate((image) => getComputedStyle(image).objectFit), "contain");
+      if (!mobile) {
+        await card.hover();
+        assert.equal(await card.evaluate((image) => getComputedStyle(image).transform), "none");
+      }
+      await resources.close();
       const home = await open(context, "/", label);
       assert(
         await home

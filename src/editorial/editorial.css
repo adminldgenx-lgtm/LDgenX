@@ -329,3 +329,35 @@
   overflow: hidden;
 }
 .page-hero-article .lead { white-space: pre-line; }
+
+/* Preserve the entire photograph selected in the article editor. */
+.article-wide-image.cms-article-cover {
+  height: auto;
+  max-width: 1100px;
+  margin-inline: auto;
+}
+.article-wide-image.cms-article-cover .photo {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 680px;
+  margin-inline: auto;
+  object-fit: contain;
+  border-radius: 6px;
+  transform: none;
+  animation: none;
+}
+.resource-grid .editorial-image.cms-article-card-image {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #f3f7ef;
+}
+.resource-grid .editorial-image.cms-article-card-image .photo {
+  object-fit: contain;
+  transform: none;
+  animation: none;
+}
+.resource-grid .editorial-item:hover .cms-article-card-image .photo {
+  transform: none;
+}

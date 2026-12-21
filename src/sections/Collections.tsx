@@ -60,7 +60,7 @@ export function ResourceGrid({ items }: { items?: Catalog['resources'] }) {
       {(items ?? resources).map((item, i) => (
         <Reveal key={item.id} delay={i * 0.06}>
           <TiltLink className="editorial-item" to={r.resource(item.id)}>
-            <div className="editorial-image">
+            <div className={`editorial-image${item.id.startsWith('cms:') || item.image.startsWith('cms-media:') ? ' cms-article-card-image' : ''}`}>
               <Photo name={item.image} alt="" sizes="(max-width: 700px) 90vw, 33vw" />
             </div>
             <p className="item-category">{item.category}</p>
