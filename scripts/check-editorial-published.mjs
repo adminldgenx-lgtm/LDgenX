@@ -33,6 +33,8 @@ const heading = (html) =>
     .trim();
 
 const marker = "BlocQAprive20261030";
+const formTitle = "Parlons de votre projet d’inventaire";
+const formDescription = "Décrivez-nous votre site et ce que vous souhaitez étudier. Nous vous aiderons à déterminer si une analyse ADN peut compléter vos relevés de terrain.";
 const cover = {
   staticSrc: "/images/riviere-1000.webp",
   alt: "Une rivière",
@@ -111,6 +113,7 @@ const article = row("article", "/ressources/controle", "fr", "published", {
     { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Bloc ajouté de contrôle" }] },
     { type: "paragraph", content: [{ type: "text", text: `${marker} après l’introduction. ADN environnemental (ADNe).` }] },
     { type: "callToAction", attrs: { action: "booking", label: "Échanger avec LDgenX" } },
+    { type: "callToAction", attrs: { action: "contact", label: formTitle, description: formDescription } },
     { type: "callToAction", attrs: { action: "contact", label: "Votre question" } },
   ] },
 });
@@ -381,6 +384,7 @@ async function workerChecks() {
   page = await get("/ressources/controle");
   assert(page.body.includes('href="/ressources/adn-environnemental-qa"') && page.body.includes('>ADN environnemental</a>'));
   assert(page.body.includes('cms-article-question') && page.body.includes('/espace/reserver?lang=fr'));
+  assert(page.body.includes(formDescription));
   ok("Published article HTML contains native calls to action and crawlable keyword links");
   const again = await get("/services/nouvelle-expertise");
   assert.equal(again.body, (await get("/services/nouvelle-expertise")).body);
@@ -494,7 +498,13 @@ async function browserChecks() {
         inquiry = Object.fromEntries(data.entries());
         return route.fulfill({ status: 200, headers, contentType: 'application/json', body: '{}' });
       });
-      const form = publicArticle.locator('.cms-article-question form');
+      const described = publicArticle.locator(".cms-article-question").filter({ has: publicArticle.getByRole("heading", { name: formTitle }) });
+      assert.equal(await described.locator("h3 + .cms-article-question-description").textContent(), formDescription);
+      assert(await described.locator(".cms-article-question-description").isVisible());
+      const legacy = publicArticle.locator(".cms-article-question").filter({ has: publicArticle.getByRole("heading", { name: "Votre question", exact: true }) });
+      assert.equal(await legacy.locator(".cms-article-question-description").count(), 0);
+      assert(await legacy.locator("form").isVisible());
+      const form = described.locator("form");
       await form.locator('input[name="name"]').fill('Local QA');
       await form.locator('input[name="email"]').fill('local@example.invalid');
       await form.locator('textarea[name="message"]').fill('Question scientifique de contrôle local.');

@@ -41,7 +41,10 @@ import type {
   ContentNode,
   EditorialMedia,
 } from "../../../supabase/functions/_shared/editorial";
-import { safeLink } from "../../../supabase/functions/_shared/editorial";
+import {
+  FORM_DESCRIPTION_LIMIT,
+  safeLink,
+} from "../../../supabase/functions/_shared/editorial";
 import { MediaImage } from "../../editorial/media-view";
 import { useWords } from "./labels";
 interface MediaStore {
@@ -239,6 +242,26 @@ function CallToActionNode({
           }
         />
       </label>
+      {!booking && (
+        <label>
+          {l(
+            "Description sous le titre (facultative)",
+            "Description below the heading (optional)",
+          )}
+          <textarea
+            className="p-input"
+            rows={3}
+            maxLength={FORM_DESCRIPTION_LIMIT}
+            disabled={disabled}
+            value={node.attrs.description}
+            onChange={(e) => updateAttributes({ description: e.target.value })}
+            placeholder={l(
+              "Décrivez le projet ou invitez le lecteur à poser sa question…",
+              "Describe the project or invite the reader to ask a question…",
+            )}
+          />
+        </label>
+      )}
       <small>
         {booking
           ? l(
@@ -262,7 +285,11 @@ const CallToActionExtension = Node.create({
   atom: true,
   draggable: true,
   addAttributes() {
-    return { action: { default: "booking" }, label: { default: "" } };
+    return {
+      action: { default: "booking" },
+      label: { default: "" },
+      description: { default: "" },
+    };
   },
   parseHTML() {
     return [{ tag: "div[data-cms-call-to-action]" }];
@@ -363,11 +390,10 @@ export function RichEditor({
                 break;
               }
             }
-            editor
-              .chain()
-              .focus()
-              .insertContentAt(position, [node, { type: "paragraph" }])
-              .run();
+            const chain = editor.chain();
+            // CTA fields can receive focus as soon as the block appears.
+            if (node.type !== "callToAction") chain.focus();
+            chain.insertContentAt(position, [node, { type: "paragraph" }]).run();
           },
           set: (node) => {
             editor.commands.setContent(node, { emitUpdate: false });

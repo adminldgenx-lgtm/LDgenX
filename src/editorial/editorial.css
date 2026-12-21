@@ -305,6 +305,14 @@
 .cms-article-question h3 {
   margin: 0 0 1.25rem !important;
 }
+.cms-article-question h3:has(+ .cms-article-question-description) {
+  margin-bottom: 0.65rem !important;
+}
+.cms-article-question-description {
+  margin: 0 0 1.25rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .cms-article-question .contact-form {
   gap: 1rem;
 }

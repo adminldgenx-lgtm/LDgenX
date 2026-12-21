@@ -136,7 +136,8 @@ function richNode(
     }
     case "callToAction": {
       const french = locale === "fr",
-        label = String(node.attrs?.label ?? "").trim();
+        label = String(node.attrs?.label ?? "").trim(),
+        description = String(node.attrs?.description ?? "").trim();
       if (node.attrs?.action === "booking")
         return (
           <div className="cms-article-cta" key={key}>
@@ -149,6 +150,9 @@ function richNode(
       return (
         <div className="cms-article-cta cms-article-question" key={key}>
           <h3>{label || (french ? "Votre question" : "Your question")}</h3>
+          {description && (
+            <p className="cms-article-question-description">{description}</p>
+          )}
           <ContactForm compact />
         </div>
       );

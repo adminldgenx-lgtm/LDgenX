@@ -151,6 +151,7 @@ export interface EditorialRevision {
 
 export const ARTICLE_KEYWORD_LIMIT = 12;
 export const ARTICLE_KEYWORD_LENGTH = 100;
+export const FORM_DESCRIPTION_LIMIT = 2000;
 export const introductionLimit = (kind: ContentKind) =>
   kind === "article" ? 2000 : 600;
 
@@ -617,9 +618,16 @@ export function validateDocument(
         (a.action !== "booking" && a.action !== "contact")
       )
         return fail("node");
+      const description = a.action === "contact"
+        ? str(a.description ?? "", FORM_DESCRIPTION_LIMIT)
+        : "";
       return {
         type,
-        attrs: { action: a.action, label: str(a.label ?? "", 140) },
+        attrs: {
+          action: a.action,
+          label: str(a.label ?? "", 140),
+          ...(description.trim() ? { description } : {}),
+        },
       };
     }
     if (type === "video") {

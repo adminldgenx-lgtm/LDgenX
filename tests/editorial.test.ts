@@ -12,6 +12,7 @@ import {
   EditorialError,
   contentPath,
   contentKinds,
+  FORM_DESCRIPTION_LIMIT,
 } from "../supabase/functions/_shared/editorial.ts";
 import { editorialPageTemplates } from "../supabase/functions/_shared/editorial-pages.ts";
 
@@ -382,6 +383,7 @@ test("article keywords, long introductions and native calls to action survive va
           action: "booking",
           label: "Prendre rendez-vous",
           url: "https://evil.example/",
+          description: "Not part of a booking button",
         },
       },
       {
@@ -400,6 +402,27 @@ test("article keywords, long introductions and native calls to action survive va
   assert.deepEqual(validated.body.content?.[2].attrs, {
     action: "contact",
     label: "Votre question",
+  });
+  const form = d.body.content![2];
+  const label = "Parlons de votre projet d’inventaire";
+  const description =
+    "Décrivez-nous votre site et ce que vous souhaitez étudier.\nNous vous aiderons à déterminer si une analyse ADN peut compléter vos relevés de terrain.";
+  form.attrs = { action: "contact", label, description };
+  assert.deepEqual(validateDocument(d, "article").body.content?.[2].attrs, {
+    action: "contact",
+    label,
+    description,
+  });
+  form.attrs.description = "x".repeat(FORM_DESCRIPTION_LIMIT);
+  assert.equal(validateDocument(d, "article").body.content?.[2].attrs?.description, form.attrs.description);
+  form.attrs.description += "x";
+  rejects(() => validateDocument(d, "article"));
+  form.attrs.description = { text: description };
+  rejects(() => validateDocument(d, "article"));
+  form.attrs.description = " \n ";
+  assert.deepEqual(validateDocument(d, "article").body.content?.[2].attrs, {
+    action: "contact",
+    label,
   });
   rejects(() =>
     validateDocument({ ...d, summary: "x".repeat(2001) }, "article"),

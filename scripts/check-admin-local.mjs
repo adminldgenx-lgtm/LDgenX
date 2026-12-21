@@ -425,7 +425,20 @@ try {
   await page.getByRole("button", { name: "+ Bouton RDV", exact: true }).click();
   await page.getByRole("textbox", { name: /Texte du bouton/ }).fill("Échanger avec l’équipe LDgenX");
   await page.getByRole("button", { name: "+ Formulaire", exact: true }).click();
-  await page.getByRole("textbox", { name: /Titre du formulaire/ }).fill("Votre question");
+  const formTitle = "Parlons de votre projet d’inventaire";
+  const formDescription = "Décrivez-nous votre site et ce que vous souhaitez étudier. Nous vous aiderons à déterminer si une analyse ADN peut compléter vos relevés de terrain.";
+  const titleField = page.getByRole("textbox", { name: /Titre du formulaire/ });
+  const descriptionField = page.getByRole("textbox", { name: /Description sous le titre/ });
+  await titleField.fill(formTitle);
+  await descriptionField.fill(formDescription);
+  await expect(titleField).toHaveValue(formTitle);
+  await expect(descriptionField).toHaveValue(formDescription);
+  await page.locator(".cms-page-head").getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Brouillon enregistré" })).toBeVisible();
+  await page.reload();
+  await expect(titleField).toHaveValue(formTitle);
+  await expect(descriptionField).toHaveValue(formDescription);
+  await descriptionField.locator("..").locator("..").screenshot({ path: output + "/article-form-editor.png" });
 
   await page.getByRole("checkbox", { name: /J’ai relu ce contenu/ }).check();
   await page.screenshot({ path: output + "/editor-article-fr.png", fullPage: true });
@@ -439,6 +452,9 @@ try {
   await expect(preview.locator('.cms-article-cta a[href*="/espace/reserver"]')).toContainText("Échanger avec l’équipe LDgenX");
   await expect(preview.locator('.cms-article-question input[name="email"]')).toBeVisible();
   await expect(preview.locator('.cms-article-question textarea[name="message"]')).toBeVisible();
+  await expect(preview.locator(".cms-article-question h3")).toHaveText(formTitle);
+  await expect(preview.locator(".cms-article-question h3 + .cms-article-question-description")).toHaveText(formDescription);
+  await preview.locator(".cms-article-question").scrollIntoViewIfNeeded();
 
   await page.waitForTimeout(800);
   await page.screenshot({ path: output + "/preview-article-fr.png" });
@@ -451,6 +467,8 @@ try {
   assert(article.document.summary.length > 600);
   assert.deepEqual(article.document.keywords, ["Inventaire faune flore", "Biodiversité"]);
   assert.deepEqual(article.document.body.content.filter((node) => node.type === "callToAction").map((node) => node.attrs.action).sort(), ["booking", "contact"]);
+  const form = publications.get(article.id).snapshot.body.content.find((node) => node.type === "callToAction" && node.attrs.action === "contact");
+  assert.deepEqual(form.attrs, { action: "contact", label: formTitle, description: formDescription });
   ok("Long introduction, SEO phrases, automatic link preview, booking button and question form persist on publication");
 
   ok("A new article gets its address from its title, previews in the real template and publishes");

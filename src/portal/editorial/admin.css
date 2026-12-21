@@ -1205,6 +1205,9 @@
   color: #315d25;
   text-decoration: underline;
 }
+.cms-editor-cta textarea {
+  min-height: 5.5rem;
+}
 .cms-linked-articles {
   background: #f5f8fa;
   padding: 0.8rem 1rem;
