@@ -4,13 +4,18 @@ import { PageContent } from "../../App";
 import { getPage } from "../../lib/pages";
 import { EditorialProvider } from "../../editorial/context";
 import { editorialMeta } from "../../editorial/meta";
-import type { PublishedDocument } from "../../../supabase/functions/_shared/editorial";
+import type {
+  PublishedDocument,
+  EditorialSummary,
+} from "../../../supabase/functions/_shared/editorial";
 
 /** The real page template, in a frame so the public stylesheet cannot restyle the administration. */
 export default function PagePreview({
   content,
+  index,
 }: {
   content: PublishedDocument;
+  index: EditorialSummary[];
 }) {
   const [html, setHtml] = useState(""),
     [root, setRoot] = useState<HTMLElement | null>(null),
@@ -97,10 +102,7 @@ export default function PagePreview({
       />
       {root &&
         createPortal(
-          <EditorialProvider
-            preview
-            initial={{ index: [content], document: content }}
-          >
+          <EditorialProvider preview initial={{ index, document: content }}>
             <div
               onClickCapture={(e) => {
                 if ((e.target as HTMLElement).closest("a")) {
@@ -117,7 +119,7 @@ export default function PagePreview({
                 meta={
                   content.kind === "page"
                     ? getPage(content.path)
-                    : editorialMeta(content, [content])
+                    : editorialMeta(content, index)
                 }
               />
             </div>

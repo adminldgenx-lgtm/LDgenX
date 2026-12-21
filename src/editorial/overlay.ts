@@ -84,6 +84,7 @@ export function overlayCatalog(
       ...identity(row, item),
       title: row.title,
       intro: row.summary,
+      keywords: row.keywords,
       category: row.category || item?.category || "",
       image: pictureOf(row, item?.image),
       service: f.service ?? item?.service ?? "",

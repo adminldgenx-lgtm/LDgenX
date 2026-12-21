@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { useCatalog, useRoutes } from '../i18n';
-import { useItemDocument } from '../editorial/context';
+import { useEditorial, useItemDocument } from '../editorial/context';
+import { articleSections } from '../editorial/overlay';
+import { linkArticleBody } from '../editorial/article-links';
+import type { ContentNode } from '../../supabase/functions/_shared/editorial';
 import { PageWriting } from '../editorial/PageWriting';
 import { RichNodes } from '../editorial/PublicDocument';
 import { type PageMeta } from '../lib/pages';
@@ -261,7 +264,7 @@ export function ResourcesPage({ meta }: { meta: PageMeta }) {
   const filtered = resources.filter(
     (r) =>
       (category === t.all || r.category === category) &&
-      `${r.title} ${r.intro} ${r.category}`
+      `${r.title} ${r.intro} ${r.category} ${(r.keywords ?? []).join(" ")}`
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
@@ -321,14 +324,25 @@ export function ArticlePage({ meta }: { meta: PageMeta }) {
   const t = ui.resourcesPage;
   const r = resources.find((r) => r.id === meta.id);
   const content = useItemDocument(meta.path);
+  const { index } = useEditorial();
   const body = useRef<HTMLDivElement>(null);
   const parts = useRef<(HTMLElement | null)[]>([]);
   const reading = useActiveRow(body, parts);
   if (!r) return null;
   const references = content?.document.references ?? [];
+  const intro: ContentNode = { type: 'paragraph', content: [{ type: 'text', text: r.intro }] };
+  const original = content?.document.body.content ?? r.sections.flatMap((section): ContentNode[] => [
+    ...(section.title ? [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: section.title }] }] : []),
+    ...(section.nodes ?? [{ type: 'paragraph', content: [{ type: 'text', text: section.text }] }]),
+  ]);
+  const linked = linkArticleBody({ type: 'doc', content: [intro, ...original] }, index, meta.locale, meta.path);
+  const [linkedIntro, ...linkedBody] = linked.body.content ?? [intro];
+  const sections = linked.linked.size ? articleSections({ type: 'doc', content: linkedBody }) : r.sections;
   return (
     <>
-      <PageHero meta={meta} eyebrow={r.category} title={r.title} intro={r.intro} />
+      <PageHero meta={meta} eyebrow={r.category} title={r.title} intro={
+        linked.linked.size ? <RichNodes nodes={linkedIntro.content ?? []} locale={meta.locale} /> : r.intro
+      } />
       <article className="detail-section">
         <div className="container">
           <div className="article-wide-image">
@@ -337,7 +351,7 @@ export function ArticlePage({ meta }: { meta: PageMeta }) {
           <div className="article-layout">
             <nav className="article-aside" aria-label={t.contents}>
               <p>{t.contentsTitle}</p>
-              {r.sections.map(
+              {sections.map(
                 (s, i) =>
                   s.title && (
                     <a
@@ -351,7 +365,7 @@ export function ArticlePage({ meta }: { meta: PageMeta }) {
               )}
             </nav>
             <div ref={body} className="article-content">
-              {r.sections.map((s, i) => (
+              {sections.map((s, i) => (
                 <Reveal key={`${i}-${s.title}`}>
                   <section
                     id={`partie-${i + 1}`}

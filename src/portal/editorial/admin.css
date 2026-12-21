@@ -1184,3 +1184,32 @@
     justify-content: flex-start;
   }
 }
+
+.cms-toolbar .cms-cta-tool {
+  color: #295a20;
+  background: #e8f1e2;
+  font-weight: 600;
+  padding: 0.4rem 0.7rem;
+}
+.cms-editor-cta {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1.1rem 0;
+  padding: 1rem;
+  border: 1px solid #cbdcc2;
+  border-radius: 8px;
+  background: #f3f7ef;
+}
+.cms-editor-cta button {
+  justify-self: start;
+  color: #315d25;
+  text-decoration: underline;
+}
+.cms-linked-articles {
+  background: #f5f8fa;
+  padding: 0.8rem 1rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+.cms-linked-articles p, .cms-linked-articles ul { margin: 0.35rem 0 0; }

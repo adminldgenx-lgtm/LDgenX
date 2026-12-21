@@ -93,6 +93,8 @@ function api(method, path, body) {
     };
   if (path === "/page-templates") return JSON.parse(pageTemplates);
   if (path === "/media" && method === "GET") return [...media.values()];
+  if (path === "/public/index" && method === "GET")
+    return [...entries.values()].flatMap((entry) => publicationOf(entry) ?? []);
   if (path === "/entries" && method === "GET")
     return [...entries.values()].map(view);
   if (path === "/entries" && method === "POST") {
@@ -392,6 +394,12 @@ try {
   await expect(untouched.locator(".cms-status")).toHaveText("En ligne");
   ok("Taking an item offline and putting it back are one click each; an untouched page has nothing to publish");
 
+  // A published destination, so the new article can offer an automatic cross-link.
+  const destination = make("article", "fr", null, "adn-environnemental-qa");
+  destination.document = { ...emptyDocument(), title: "ADN environnemental QA", keywords: ["ADN environnemental"], summary: "Un article de destination pour vérifier le maillage interne." };
+  publications.set(destination.id, { status: "published", snapshot: destination.document });
+  destination.publishedVersion = destination.version;
+
   // A new article, from the empty form to the section list.
   await page.goto(origin + "/admin/contenus/rubrique/ressources");
   await page.getByRole("button", { name: "Écrire un article", exact: true }).click();
@@ -401,7 +409,8 @@ try {
   await page.getByRole("textbox", { name: "Titre", exact: true }).fill("Un article de contrôle");
   await page
     .getByRole("textbox", { name: "Introduction", exact: true })
-    .fill("Une introduction pour vérifier la publication d’un article.");
+    .fill("Une introduction pour vérifier la publication d’un article. ".repeat(14));
+  await page.getByRole("textbox", { name: /Mots-clés de cet article/ }).fill("Inventaire faune flore\nBiodiversité");
   await page.locator("#cms-cover .cms-cover-add").click();
   await page
     .getByRole("dialog")
@@ -411,7 +420,13 @@ try {
   await expect(page.locator("#cms-cover img")).toBeVisible();
   await page.getByRole("button", { name: "Utiliser cette trame", exact: true }).click();
   await page.locator(".tiptap p").first().click();
-  await page.keyboard.type("Un premier paragraphe de contrôle assez long. ".repeat(4));
+  await page.keyboard.type("Un premier paragraphe de contrôle assez long. ".repeat(4) + " L’ADN environnemental complète les observations.");
+  await expect(page.locator(".cms-linked-articles")).toContainText("ADN environnemental QA");
+  await page.getByRole("button", { name: "+ Bouton RDV", exact: true }).click();
+  await page.getByRole("textbox", { name: /Texte du bouton/ }).fill("Échanger avec l’équipe LDgenX");
+  await page.getByRole("button", { name: "+ Formulaire", exact: true }).click();
+  await page.getByRole("textbox", { name: /Titre du formulaire/ }).fill("Votre question");
+
   await page.getByRole("checkbox", { name: /J’ai relu ce contenu/ }).check();
   await page.screenshot({ path: output + "/editor-article-fr.png", fullPage: true });
   await page
@@ -420,6 +435,11 @@ try {
     .click();
   await expect(preview.locator(".article-layout")).toBeVisible();
   await expect(preview.locator(".article-aside a").first()).toBeVisible();
+  await expect(preview.locator('.article-content a[href="/ressources/adn-environnemental-qa"]')).toHaveText("ADN environnemental");
+  await expect(preview.locator('.cms-article-cta a[href*="/espace/reserver"]')).toContainText("Échanger avec l’équipe LDgenX");
+  await expect(preview.locator('.cms-article-question input[name="email"]')).toBeVisible();
+  await expect(preview.locator('.cms-article-question textarea[name="message"]')).toBeVisible();
+
   await page.waitForTimeout(800);
   await page.screenshot({ path: output + "/preview-article-fr.png" });
   await page.keyboard.press("Escape");
@@ -428,6 +448,11 @@ try {
   const article = [...entries.values()].find((e) => e.document.title === "Un article de contrôle");
   assert.equal(article.slug, "un-article-de-controle");
   assert.equal(publications.get(article.id).status, "published");
+  assert(article.document.summary.length > 600);
+  assert.deepEqual(article.document.keywords, ["Inventaire faune flore", "Biodiversité"]);
+  assert.deepEqual(article.document.body.content.filter((node) => node.type === "callToAction").map((node) => node.attrs.action).sort(), ["booking", "contact"]);
+  ok("Long introduction, SEO phrases, automatic link preview, booking button and question form persist on publication");
+
   ok("A new article gets its address from its title, previews in the real template and publishes");
 
   const uploaded = [...media.values()].at(-1);

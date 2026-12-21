@@ -57,6 +57,8 @@ export interface EditorialDocument {
   author: string;
   seoTitle: string;
   seoDescription: string;
+  /** Target search phrases for an article and its incoming internal links. */
+  keywords?: string[];
   cover: ContentImage | null;
   body: ContentNode;
   references: Reference[];
@@ -104,6 +106,8 @@ export interface EditorialSummary {
   cover: ContentImage | null;
   seoTitle: string;
   seoDescription: string;
+  /** Target search phrases for an article and its incoming internal links. */
+  keywords?: string[];
   publishedAt: string;
   updatedAt: string;
   year?: string;
@@ -144,6 +148,11 @@ export interface EditorialRevision {
   author: string;
   document?: EditorialDocument;
 }
+
+export const ARTICLE_KEYWORD_LIMIT = 12;
+export const ARTICLE_KEYWORD_LENGTH = 100;
+export const introductionLimit = (kind: ContentKind) =>
+  kind === "article" ? 2000 : 600;
 
 export const EDITORIAL_LIMITS = {
   imageSourceBytes: 20_000_000,
@@ -225,7 +234,12 @@ export const templateFields: Record<ContentKind, FieldSpec[]> = {
     { key: "short", type: "text", required: true },
     { key: "scope", type: "text", required: true },
     { key: "need", type: "long", required: true },
-    { key: "approaches", type: "rows", columns: ["title", "text"], required: true },
+    {
+      key: "approaches",
+      type: "rows",
+      columns: ["title", "text"],
+      required: true,
+    },
     { key: "prestations", type: "list" },
     { key: "uses", type: "list" },
     { key: "sectors", type: "picks" },
@@ -596,6 +610,18 @@ export function validateDocument(
     }
     if (type === "hardBreak" || type === "horizontalRule") return { type };
     if (type === "figure") return { type, attrs: { ...image(n.attrs) } };
+    if (type === "callToAction") {
+      const a = record(n.attrs);
+      if (
+        kind !== "article" ||
+        (a.action !== "booking" && a.action !== "contact")
+      )
+        return fail("node");
+      return {
+        type,
+        attrs: { action: a.action, label: str(a.label ?? "", 140) },
+      };
+    }
     if (type === "video") {
       const a = record(n.attrs),
         title = str(a.title, 300),
@@ -637,6 +663,7 @@ export function validateDocument(
       "figure",
       "video",
       "horizontalRule",
+      ...(kind === "article" ? ["callToAction"] : []),
     ];
     const allowed =
       type === "paragraph" || type === "heading"
@@ -699,9 +726,11 @@ export function validateDocument(
   if (doi && !/^10\.\d{4,9}\/\S+$/i.test(doi)) return fail("doi");
   const year = str(value.year, 4);
   if (year && !/^(19|20|21)\d{2}$/.test(year)) return fail("year");
+  const keywords = kind === "article" ? validateKeywords(value.keywords) : [];
   return {
     title: str(value.title, 260),
-    summary: str(value.summary, 600),
+    summary: str(value.summary, introductionLimit(kind)),
+    ...(keywords.length ? { keywords } : {}),
     category: str(value.category, 100),
     author: str(value.author, 1000),
     seoTitle: str(value.seoTitle, 100),
@@ -718,6 +747,22 @@ export function validateDocument(
     fields: validateFields(kind, value.fields),
     reviewed: value.reviewed === true,
   };
+}
+function validateKeywords(input: unknown): string[] {
+  if (input === undefined) return [];
+  if (!Array.isArray(input))
+    return fail("text");
+  const unique = new Map<string, string>();
+  for (const raw of input) {
+    const phrase = str(raw, ARTICLE_KEYWORD_LENGTH)
+      .normalize("NFC")
+      .trim()
+      .replace(/\s+/g, " ");
+    if (phrase && !unique.has(phrase.toLowerCase()))
+      unique.set(phrase.toLowerCase(), phrase);
+  }
+  if (unique.size > ARTICLE_KEYWORD_LIMIT) return fail("text");
+  return [...unique.values()];
 }
 export function documentText(node: ContentNode): string {
   return node.text ?? (node.content ?? []).map(documentText).join(" ");
@@ -788,6 +833,7 @@ export function summarize(
     | "cover"
     | "seoTitle"
     | "seoDescription"
+    | "keywords"
     | "card"
   >,
   document: EditorialDocument,
@@ -813,6 +859,9 @@ export function summarize(
     cover,
     seoTitle,
     seoDescription,
+    ...(entry.kind === "article" && document.keywords?.length
+      ? { keywords: document.keywords }
+      : {}),
     year,
     journal,
     doi,

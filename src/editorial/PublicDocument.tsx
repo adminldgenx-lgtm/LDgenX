@@ -2,6 +2,10 @@ import { Fragment, useEffect, type ReactNode } from "react";
 import { ContentVideo, MediaImage } from "./media-view";
 import { useEditorial } from "./context";
 import { largestUrl } from "./meta";
+import { Button } from "../components/ui";
+import { ContactForm } from "../components/ContactForm";
+import { appointmentLink } from "../lib/appointment-link";
+import type { Locale } from "../lib/routes";
 import type {
   ContentNode,
   ContentImage,
@@ -33,9 +37,7 @@ function richNode(
     }
     return <Fragment key={key}>{output}</Fragment>;
   }
-  const children = node.content?.map((child, i) =>
-    richNode(child, media, locale, i),
-  );
+  const children = node.content && richChildren(node.content, media, locale);
   switch (node.type) {
     case "doc":
       return <Fragment key={key}>{children}</Fragment>;
@@ -132,6 +134,25 @@ function richNode(
         </figure>
       );
     }
+    case "callToAction": {
+      const french = locale === "fr",
+        label = String(node.attrs?.label ?? "").trim();
+      if (node.attrs?.action === "booking")
+        return (
+          <div className="cms-article-cta" key={key}>
+            <Button href={appointmentLink(locale as Locale)}>
+              {label ||
+                (french ? "Prendre rendez-vous" : "Book an appointment")}
+            </Button>
+          </div>
+        );
+      return (
+        <div className="cms-article-cta cms-article-question" key={key}>
+          <h3>{label || (french ? "Votre question" : "Your question")}</h3>
+          <ContactForm compact />
+        </div>
+      );
+    }
     case "video":
       return (
         <ContentVideo key={key} node={node} media={media} locale={locale} />
@@ -139,6 +160,52 @@ function richNode(
     default:
       return null;
   }
+}
+/** Adjacent marked fragments of the same link stay one clickable phrase. */
+function richChildren(
+  nodes: ContentNode[],
+  media: EditorialMedia[],
+  locale: string,
+): ReactNode[] {
+  const children: ReactNode[] = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    const href =
+      node.type === "text" &&
+      node.marks?.find((mark) => mark.type === "link")?.attrs?.href;
+    if (!href) {
+      children.push(richNode(node, media, locale, i));
+      continue;
+    }
+    const start = i,
+      fragments: ReactNode[] = [];
+    while (i < nodes.length) {
+      const part = nodes[i];
+      if (
+        part.type !== "text" ||
+        !part.marks?.some(
+          (mark) => mark.type === "link" && mark.attrs?.href === href,
+        )
+      )
+        break;
+      fragments.push(
+        richNode(
+          { ...part, marks: part.marks.filter((mark) => mark.type !== "link") },
+          media,
+          locale,
+          i,
+        ),
+      );
+      i++;
+    }
+    children.push(
+      <a key={start} href={href} rel="noreferrer">
+        {fragments}
+      </a>,
+    );
+    i--;
+  }
+  return children;
 }
 /** Formatted text laid straight into a template, which brings its own typography. */
 export function RichNodes({
@@ -150,7 +217,7 @@ export function RichNodes({
   media?: EditorialMedia[];
   locale?: string;
 }) {
-  return <>{nodes.map((node, i) => richNode(node, media, locale, i))}</>;
+  return <>{richChildren(nodes, media, locale)}</>;
 }
 export function DocumentBody({
   body,

@@ -479,6 +479,16 @@ export default {
       if (
         staticPage &&
         !selected &&
+        !(
+          staticPage.kind === "article" &&
+          index.some(
+            (r) =>
+              r.kind === "article" &&
+              r.locale === staticPage.locale &&
+              r.status === "published" &&
+              r.keywords?.length,
+          )
+        ) &&
         !index.some(
           (r) =>
             r.kind !== "page" &&

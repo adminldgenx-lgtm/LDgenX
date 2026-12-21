@@ -91,6 +91,7 @@ function row(kind, path, locale, status, changes = {}) {
     cover: document.cover,
     seoTitle: "",
     seoDescription: "",
+    keywords: document.keywords,
     card: document.fields,
     publishedAt: "2026-10-30T10:00:00.000Z",
     updatedAt: "2026-10-30T10:00:00.000Z",
@@ -104,6 +105,17 @@ function row(kind, path, locale, status, changes = {}) {
 }
 const article = row("article", "/ressources/controle", "fr", "published", {
   cover,
+  title: "Article de contrôle",
+  summary: "Une introduction scientifique. ".repeat(28),
+  body: { type: "doc", content: [
+    { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Bloc ajouté de contrôle" }] },
+    { type: "paragraph", content: [{ type: "text", text: `${marker} après l’introduction. ADN environnemental (ADNe).` }] },
+    { type: "callToAction", attrs: { action: "booking", label: "Échanger avec LDgenX" } },
+    { type: "callToAction", attrs: { action: "contact", label: "Votre question" } },
+  ] },
+});
+const articleTarget = row("article", "/ressources/adn-environnemental-qa", "fr", "published", {
+  cover, title: "ADN environnemental QA", keywords: ["ADN environnemental", "ADNe"],
 });
 const expertiseFields = {
   headline: "Une expertise de contrôle",
@@ -119,6 +131,7 @@ const scenarios = {
   untouched: [article],
   edited: [
     article,
+    articleTarget,
     row("page", "/", "fr", "published", {
       title: "Accueil modifié de contrôle",
       cover,
@@ -365,6 +378,10 @@ async function workerChecks() {
   assert(page.body.includes("sampling-access"), "The page lost its own sections");
   assert.equal((await get("/services/expertise-retiree")).response.status, 410);
   ok("Edited and new items keep the site's templates, in their section and language only");
+  page = await get("/ressources/controle");
+  assert(page.body.includes('href="/ressources/adn-environnemental-qa"') && page.body.includes('>ADN environnemental</a>'));
+  assert(page.body.includes('cms-article-question') && page.body.includes('/espace/reserver?lang=fr'));
+  ok("Published article HTML contains native calls to action and crawlable keyword links");
   const again = await get("/services/nouvelle-expertise");
   assert.equal(again.body, (await get("/services/nouvelle-expertise")).body);
   ok("A rendered page is kept at the edge until the published content changes");
@@ -465,6 +482,30 @@ async function browserChecks() {
           );
         await page.close();
       }
+      const publicArticle = await open(context, "/ressources/controle", label);
+      assert.equal(await publicArticle.locator('.article-content a[href="/ressources/adn-environnemental-qa"]').textContent(), "ADN environnemental");
+      assert(await publicArticle.locator('.cms-article-cta a[href*="/espace/reserver"]').isVisible());
+      let inquiry;
+      await publicArticle.route('**/functions/v1/portal/inquiries', async (route) => {
+        const req = route.request();
+        const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+        const data = await new Response(req.postDataBuffer(), { headers: { 'Content-Type': req.headers()['content-type'] } }).formData();
+        inquiry = Object.fromEntries(data.entries());
+        return route.fulfill({ status: 200, headers, contentType: 'application/json', body: '{}' });
+      });
+      const form = publicArticle.locator('.cms-article-question form');
+      await form.locator('input[name="name"]').fill('Local QA');
+      await form.locator('input[name="email"]').fill('local@example.invalid');
+      await form.locator('textarea[name="message"]').fill('Question scientifique de contrôle local.');
+      await form.locator('input[name="privacy"]').check();
+      await form.locator('button[type="submit"]').click();
+      await form.locator('.form-status-success').waitFor({ state: 'visible' });
+      assert.equal(inquiry.message, 'Question scientifique de contrôle local.');
+      assert.equal(inquiry.privacy, 'on');
+      assert.equal(inquiry.sector, '');
+      assert.equal(inquiry.locale, 'fr');
+      await publicArticle.close();
       const home = await open(context, "/", label);
       assert(
         await home

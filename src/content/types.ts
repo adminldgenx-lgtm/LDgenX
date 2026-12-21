@@ -18,6 +18,7 @@ export interface Resource {
   category: string;
   image: string;
   intro: string;
+  keywords?: string[];
   sections: {
     title: string;
     text: string;

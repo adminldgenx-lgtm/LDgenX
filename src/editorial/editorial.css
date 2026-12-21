@@ -290,3 +290,34 @@
 .article-content .cms-references {
   margin: 0 0 40px;
 }
+
+.cms-article-cta {
+  margin: 2rem 0;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background: #f3f7ef;
+  border: 1px solid #dce5d7;
+  border-radius: 12px;
+}
+.article-content .cms-article-cta a.button {
+  color: #fff;
+  text-decoration: none;
+}
+.cms-article-question h3 {
+  margin: 0 0 1.25rem !important;
+}
+.cms-article-question .contact-form {
+  gap: 1rem;
+}
+.cms-article-question .form-note {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  margin: 0;
+}
+.page-hero-copy .lead a { text-decoration: underline; text-underline-offset: 3px; }
+.resource-grid .editorial-item > p:last-child {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.page-hero-article .lead { white-space: pre-line; }

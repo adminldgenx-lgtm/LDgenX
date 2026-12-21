@@ -280,7 +280,7 @@ export function PageHero({
   meta: PageMeta;
   eyebrow: string;
   title: string;
-  intro?: string;
+  intro?: ReactNode;
   image?: string;
   dark?: boolean;
 }) {
@@ -293,7 +293,7 @@ export function PageHero({
   return (
     <>
       <section
-        className={`page-hero ${hasImage ? "page-hero-split" : ""} ${dark ? "page-hero-dark" : ""}`}
+        className={`page-hero ${meta.kind === "article" ? "page-hero-article" : ""} ${hasImage ? "page-hero-split" : ""} ${dark ? "page-hero-dark" : ""}`}
       >
         {/* A page without a picture gets the slow helix of the site behind its title. */}
         {!hasImage && (

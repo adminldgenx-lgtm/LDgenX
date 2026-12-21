@@ -83,13 +83,15 @@ test("template fields keep only the known keys, in safe shapes", () => {
   rejects(() => validateDocument(d, "publication"));
   d.fields = {
     figures: [
-      { image: "cms-media:17a1a94a-e945-4eb9-8865-2b4dcbeef47a", label: "Figure 1" },
+      {
+        image: "cms-media:17a1a94a-e945-4eb9-8865-2b4dcbeef47a",
+        label: "Figure 1",
+      },
     ],
   };
-  assert.deepEqual(
-    documentMedia(validateDocument(d, "publication")),
-    ["17a1a94a-e945-4eb9-8865-2b4dcbeef47a"],
-  );
+  assert.deepEqual(documentMedia(validateDocument(d, "publication")), [
+    "17a1a94a-e945-4eb9-8865-2b4dcbeef47a",
+  ]);
   // Documents saved before template fields existed stay valid.
   const old = emptyDocument() as unknown as Record<string, unknown>;
   delete old.fields;
@@ -348,7 +350,10 @@ test("local draft recovery retains URL-only edits, validates data and requires s
     ),
     null,
   );
-  assert.equal(readWritingRecovery("{broken", document, "same", "article"), null);
+  assert.equal(
+    readWritingRecovery("{broken", document, "same", "article"),
+    null,
+  );
   assert.equal(
     readWritingRecovery(
       JSON.stringify({ document: { body: { type: "script" } }, slug: "same" }),
@@ -358,4 +363,192 @@ test("local draft recovery retains URL-only edits, validates data and requires s
     ),
     null,
   );
+});
+
+test("article keywords, long introductions and native calls to action survive validation", () => {
+  const d = emptyDocument();
+  d.summary = "Une introduction scientifique. ".repeat(38);
+  d.keywords = [" ADN environnemental ", "ADNe", "adn environnemental", ""];
+  d.body = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [{ type: "text", text: "Le texte de cet article." }],
+      },
+      {
+        type: "callToAction",
+        attrs: {
+          action: "booking",
+          label: "Prendre rendez-vous",
+          url: "https://evil.example/",
+        },
+      },
+      {
+        type: "callToAction",
+        attrs: { action: "contact", label: "Votre question" },
+      },
+    ],
+  };
+  const validated = validateDocument(d, "article");
+  assert.equal(validated.summary, d.summary);
+  assert.deepEqual(validated.keywords, ["ADN environnemental", "ADNe"]);
+  assert.deepEqual(validated.body.content?.[1].attrs, {
+    action: "booking",
+    label: "Prendre rendez-vous",
+  });
+  assert.deepEqual(validated.body.content?.[2].attrs, {
+    action: "contact",
+    label: "Votre question",
+  });
+  rejects(() =>
+    validateDocument({ ...d, summary: "x".repeat(2001) }, "article"),
+  );
+  rejects(() => validateDocument({ ...d, body: emptyDocument().body }, "page"));
+  rejects(() =>
+    validateDocument(
+      {
+        ...d,
+        body: {
+          type: "doc",
+          content: [{ type: "callToAction", attrs: { action: "script" } }],
+        },
+      },
+      "article",
+    ),
+  );
+  rejects(() =>
+    validateDocument(
+      { ...d, keywords: Array.from({ length: 13 }, (_, i) => `mot ${i}`) },
+      "article",
+    ),
+  );
+  const row = summarize(
+    {
+      id: "1",
+      kind: "article",
+      locale: "fr",
+      path: "/ressources/adne",
+      slug: "adne",
+      groupId: "g",
+      legacyId: null,
+      status: "published",
+      publishedAt: "",
+      updatedAt: "",
+    },
+    validated,
+  );
+  assert.deepEqual(row.keywords, validated.keywords);
+});
+
+import { linkArticleBody } from "../src/editorial/article-links.ts";
+import type {
+  ContentNode,
+  EditorialSummary,
+} from "../supabase/functions/_shared/editorial.ts";
+test("article internal links are longest phrase first, unique, language-safe and respect authors' links", () => {
+  const target = (
+    path: string,
+    keywords: string[],
+    extra: Partial<EditorialSummary> = {},
+  ): EditorialSummary => ({
+    ...summarize(
+      {
+        id: path,
+        kind: "article",
+        locale: "fr",
+        path,
+        slug: path,
+        groupId: path,
+        legacyId: null,
+        status: "published",
+        publishedAt: "",
+        updatedAt: "",
+      },
+      { ...emptyDocument(), keywords },
+    ),
+    ...extra,
+  });
+  const source = "/ressources/source",
+    destination = "/ressources/c1-09",
+    manual = "/ressources/manually-linked";
+  const rows = [
+    target(source, ["inventaire"]),
+    target(destination, ["ADN environnemental", "ADNe"]),
+    target("/ressources/dna", ["ADN"]),
+    target(manual, ["poisson"]),
+    target("/ressources/dup1", ["ambigu"]),
+    target("/ressources/dup2", ["ambigu"]),
+    target("/ressources/withdrawn", ["retiré"], { status: "withdrawn" }),
+    target("/en/resources/deep", ["profond"], { locale: "en" }),
+  ];
+  const body: ContentNode = {
+    type: "doc",
+    content: [
+      {
+        type: "heading",
+        attrs: { level: 2 },
+        content: [{ type: "text", text: "ADN environnemental" }],
+      },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Un ADN " },
+          { type: "text", text: "environnemental", marks: [{ type: "bold" }] },
+          {
+            type: "text",
+            text: " (ADNe). L'ADN, ADNextra, inventaire, poisson, ambigu, retiré, profond.",
+          },
+        ],
+      },
+      {
+        type: "paragraph",
+        content: [
+          {
+            type: "text",
+            text: "Poisson",
+            marks: [{ type: "link", attrs: { href: manual } }],
+          },
+        ],
+      },
+    ],
+  };
+  const result = linkArticleBody(body, rows, "fr", source);
+  assert.deepEqual(
+    [...result.linked],
+    [
+      [destination, "ADN environnemental"],
+      ["/ressources/dna", "ADN"],
+    ],
+  );
+  assert.deepEqual(result.body.content?.[0], body.content?.[0]);
+  assert.deepEqual(result.body.content?.[2], body.content?.[2]);
+  const fragments = result.body.content?.[1].content ?? [];
+  assert.equal(
+    fragments.map((node) => node.text).join(""),
+    body.content?.[1].content?.map((node) => node.text).join(""),
+  );
+  assert(
+    fragments
+      .find((node) => node.text === "environnemental")
+      ?.marks?.some((mark) => mark.type === "bold"),
+  );
+  assert.equal(
+    fragments
+      .filter((node) =>
+        node.marks?.some((mark) => mark.attrs?.href === destination),
+      )
+      .map((node) => node.text)
+      .join(""),
+    "ADN environnemental",
+  );
+  const withoutTarget = linkArticleBody(
+    body,
+    rows.map((row) =>
+      row.path === destination ? { ...row, status: "withdrawn" } : row,
+    ),
+    "fr",
+    source,
+  );
+  assert(!withoutTarget.linked.has(destination));
 });

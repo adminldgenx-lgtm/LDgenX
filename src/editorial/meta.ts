@@ -1,5 +1,5 @@
 import type { PageMeta } from "../lib/pages";
-import { getPage } from "../lib/pages";
+import { clip, getPage } from "../lib/pages";
 import { productionOrigin } from "../../supabase/functions/_shared/site";
 import {
   contentBases,
@@ -49,7 +49,9 @@ export function editorialMeta(
   return {
     path: row.path,
     title: `${title} | LDgenX`,
-    description: row.seoDescription.trim() || row.summary,
+    description:
+      row.seoDescription.trim() ||
+      (row.kind === "article" ? clip(row.summary) : row.summary),
     // Breadcrumbs and links name the item; only papers have a shorter name of their own.
     label: (row.kind === "publication" && row.seoTitle
       ? row.seoTitle

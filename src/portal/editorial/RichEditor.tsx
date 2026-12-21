@@ -207,6 +207,76 @@ const VideoExtension = Node.create({
     return ReactNodeViewRenderer(VideoNode);
   },
 });
+function CallToActionNode({
+  node,
+  updateAttributes,
+  deleteNode,
+}: NodeViewProps) {
+  const l = useWords(),
+    disabled = useContext(DisabledContext);
+  const booking = node.attrs.action === "booking";
+  return (
+    <NodeViewWrapper className="cms-editor-cta" contentEditable={false}>
+      <strong>
+        {booking
+          ? l("Bouton de rendez-vous", "Appointment button")
+          : l("Formulaire de question", "Question form")}
+      </strong>
+      <label>
+        {booking
+          ? l("Texte du bouton (facultatif)", "Button text (optional)")
+          : l("Titre du formulaire (facultatif)", "Form heading (optional)")}
+        <input
+          className="p-input"
+          maxLength={140}
+          disabled={disabled}
+          value={node.attrs.label}
+          onChange={(e) => updateAttributes({ label: e.target.value })}
+          placeholder={
+            booking
+              ? l("Prendre rendez-vous", "Book an appointment")
+              : l("Votre question", "Your question")
+          }
+        />
+      </label>
+      <small>
+        {booking
+          ? l(
+              "Le bouton ouvre la réservation LDgenX.",
+              "The button opens LDgenX booking.",
+            )
+          : l(
+              "Les questions arrivent dans Messages du site.",
+              "Questions arrive in website messages.",
+            )}
+      </small>
+      <button type="button" disabled={disabled} onClick={deleteNode}>
+        {l("Retirer ce bloc", "Remove this block")}
+      </button>
+    </NodeViewWrapper>
+  );
+}
+const CallToActionExtension = Node.create({
+  name: "callToAction",
+  group: "block",
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return { action: { default: "booking" }, label: { default: "" } };
+  },
+  parseHTML() {
+    return [{ tag: "div[data-cms-call-to-action]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "div",
+      mergeAttributes(HTMLAttributes, { "data-cms-call-to-action": "" }),
+    ];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(CallToActionNode);
+  },
+});
 export interface RichHandle {
   insert: (node: ContentNode) => void;
   set: (node: ContentNode) => void;
@@ -218,6 +288,7 @@ export function RichEditor({
   disabled,
   onImage,
   onVideo,
+  article = false,
   handle,
   onReady,
 }: {
@@ -227,6 +298,7 @@ export function RichEditor({
   disabled: boolean;
   onImage: () => void;
   onVideo: () => void;
+  article?: boolean;
   handle: { current: RichHandle | null };
   onReady?: (ready: boolean) => void;
 }) {
@@ -255,6 +327,7 @@ export function RichEditor({
       }),
       FigureExtension.configure({ resolveStore: () => mediaStore.current }),
       VideoExtension,
+      ...(article ? [CallToActionExtension] : []),
     ],
     content: body,
     immediatelyRender: false,
@@ -279,8 +352,13 @@ export function RichEditor({
             // added video must not replace the figure whose caption was just edited.
             const { selection } = editor.state;
             let position = selection.to;
+            if (node.type === "callToAction" && selection.$to.depth > 0)
+              position = selection.$to.after(1);
             for (let depth = selection.$from.depth; depth > 0; depth--) {
-              if (selection.$from.node(depth).type.name === "table") {
+              if (
+                node.type !== "callToAction" &&
+                selection.$from.node(depth).type.name === "table"
+              ) {
                 position = selection.$from.after(depth);
                 break;
               }
@@ -494,6 +572,36 @@ export function RichEditor({
                   .run();
               },
               <Table2 size={17} />,
+            )}
+            {article && (
+              <>
+                <button
+                  type="button"
+                  className="cms-cta-tool"
+                  disabled={disabled}
+                  onClick={() =>
+                    handle.current?.insert({
+                      type: "callToAction",
+                      attrs: { action: "booking", label: "" },
+                    })
+                  }
+                >
+                  + {l("Bouton RDV", "Booking button")}
+                </button>
+                <button
+                  type="button"
+                  className="cms-cta-tool"
+                  disabled={disabled}
+                  onClick={() =>
+                    handle.current?.insert({
+                      type: "callToAction",
+                      attrs: { action: "contact", label: "" },
+                    })
+                  }
+                >
+                  + {l("Formulaire", "Question form")}
+                </button>
+              </>
             )}
             {editor.isActive("table") && (
               <>

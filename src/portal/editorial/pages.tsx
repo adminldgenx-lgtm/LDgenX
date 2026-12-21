@@ -22,9 +22,13 @@ import { ImageFields, RichEditor, type RichHandle } from "./RichEditor";
 import { MediaImage } from "../../editorial/media-view";
 import { catalogItems, legacyDocument } from "../../editorial/legacy";
 import { LocaleProvider } from "../../i18n";
+import { linkArticleBody } from "../../editorial/article-links";
 import { loadCatalog, type Catalog } from "../../content/catalog";
 import {
   contentPath,
+  ARTICLE_KEYWORD_LIMIT,
+  ARTICLE_KEYWORD_LENGTH,
+  introductionLimit,
   documentText,
   publicationIssues,
   summarize,
@@ -35,6 +39,7 @@ import {
   type EditorialEntry,
   type EditorialMedia,
   type EditorialRevision,
+  type EditorialSummary,
   type PublishedDocument,
 } from "../../../supabase/functions/_shared/editorial";
 import "../../editorial/editorial.css";
@@ -78,7 +83,10 @@ export function ContentEditorPage() {
           ? { ...value, document: { ...original, reviewed: false } }
           : {
               ...value,
-              document: { ...value.document, fields: value.document.fields ?? {} },
+              document: {
+                ...value.document,
+                fields: value.document.fields ?? {},
+              },
             },
       );
     })().catch((e) => {
@@ -174,6 +182,9 @@ function DocumentEditor({
     [doc, setDoc] = useState(initial.document),
     [slug, setSlug] = useState(initial.slug),
     [media, setMedia] = useState<EditorialMedia[]>([]),
+    [publishedArticles, setPublishedArticles] = useState<
+      EditorialSummary[] | null
+    >(null),
     [mediaError, setMediaError] = useState(false),
     [editorReady, setEditorReady] = useState(false),
     [busy, setBusy] = useState(false),
@@ -218,6 +229,25 @@ function DocumentEditor({
       return null;
     }
   });
+  useEffect(() => {
+    if (initial.kind !== "article") return;
+    let alive = true, request = 0;
+    const refresh = () => {
+      const current = ++request;
+      void cmsRequest<EditorialSummary[]>("/public/index")
+        .then((rows) => {
+          if (alive && request === current)
+            setPublishedArticles(rows.filter((row) => row.kind === "article" && row.status === "published"));
+        })
+        .catch(() => {});
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      alive = false;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [initial.kind]);
   const dirty =
     JSON.stringify(doc) !== JSON.stringify(entry.document) ||
     slug !== entry.slug;
@@ -474,6 +504,41 @@ function DocumentEditor({
     document: doc,
     media,
   };
+  const keywordIndex = [
+    ...(publishedArticles ?? []).filter((row) => row.id !== entry.id),
+    previewContent,
+  ];
+  const autoLinks =
+    entry.kind === "article"
+      ? linkArticleBody(
+          {
+            type: "doc",
+            content: [
+              {
+                type: "paragraph",
+                content: [{ type: "text", text: doc.summary }],
+              },
+              ...(doc.body.content ?? []),
+            ],
+          },
+          keywordIndex,
+          entry.locale,
+          path,
+        ).linked
+      : new Map<string, string>();
+  const duplicateKeywords = (doc.keywords ?? []).filter(
+    (word) =>
+      word.trim() &&
+      (publishedArticles ?? []).some(
+        (row) =>
+          row.id !== entry.id &&
+          row.locale === entry.locale &&
+          row.keywords?.some(
+            (keyword) =>
+              keyword.trim().toLowerCase() === word.trim().toLowerCase(),
+          ),
+      ),
+  );
   return (
     <div className="cms-admin cms-editor-page">
       <header className="cms-page-head">
@@ -724,12 +789,14 @@ function DocumentEditor({
               <textarea
                 className="p-input"
                 aria-label={l("Introduction", "Introduction")}
-                maxLength={600}
-                rows={3}
+                maxLength={introductionLimit(entry.kind)}
+                rows={entry.kind === "article" ? 5 : 3}
                 value={doc.summary}
                 onChange={(e) => change("summary", e.target.value)}
               />
-              <small>{doc.summary.length}/600</small>
+              <small>
+                {doc.summary.length}/{introductionLimit(entry.kind)}
+              </small>
             </label>
             {(entry.kind === "article" ||
               entry.kind === "study" ||
@@ -791,6 +858,101 @@ function DocumentEditor({
               </div>
             )}
           </fieldset>
+          {entry.kind === "article" && (
+            <fieldset disabled={busy} className="cms-panel">
+              <h2>
+                {l(
+                  "Mots-clés SEO & maillage interne",
+                  "SEO keywords & internal links",
+                )}
+              </h2>
+              <label>
+                {l("Mots-clés de cet article", "Keywords for this article")}
+                <textarea
+                  className="p-input"
+                  rows={3}
+                  value={(doc.keywords ?? []).join("\n")}
+                  placeholder={
+                    entry.locale === "fr"
+                      ? "ADN environnemental\nADNe"
+                      : "Environmental DNA\neDNA"
+                  }
+                  maxLength={
+                    ARTICLE_KEYWORD_LIMIT * (ARTICLE_KEYWORD_LENGTH + 1)
+                  }
+                  onChange={(e) =>
+                    change("keywords", e.target.value.split("\n"))
+                  }
+                />
+                <small>
+                  {l(
+                    "Un mot ou une expression par ligne. Placez le mot-clé principal en premier et utilisez-le dans le titre et la description Google. 12 expressions maximum, 100 caractères chacune.",
+                    "One word or phrase per line. Put the primary keyword first and use it in the title and search description. Up to 12 phrases, 100 characters each.",
+                  )}
+                </small>
+              </label>
+              <p className="p-help">
+                {l(
+                  "Après publication, les autres articles contenant ces expressions pourront renvoyer automatiquement vers cet article. Retirez les codes de travail (ex. C1-09) du texte. Les liens que vous ajoutez vous-même restent prioritaires.",
+                  "Once published, other articles containing these phrases can automatically link here. Remove planning codes (e.g. C1-09) from the text. Your manual links take priority.",
+                )}
+              </p>
+              {((doc.keywords?.filter((word) => word.trim()).length ?? 0) >
+                ARTICLE_KEYWORD_LIMIT ||
+                doc.keywords?.some(
+                  (word) => word.length > ARTICLE_KEYWORD_LENGTH,
+                )) && (
+                <p className="p-error" role="alert">
+                  {l(
+                    "Respectez les limites indiquées pour enregistrer.",
+                    "Use the limits above to save.",
+                  )}
+                </p>
+              )}
+              {duplicateKeywords.length > 0 && (
+                <p className="p-error" role="alert">
+                  {l(
+                    "Déjà utilisés par un autre article (aucun lien automatique pour ces expressions)",
+                    "Already used by another article (no automatic link for these phrases)",
+                  )}{" "}
+                  — {duplicateKeywords.join(", ")}
+                </p>
+              )}
+              <div className="cms-linked-articles">
+                <strong>
+                  {l(
+                    "Liens automatiques dans cet article",
+                    "Automatic links in this article",
+                  )}
+                </strong>
+                {publishedArticles === null ? (
+                  <p>
+                    {l(
+                      "Les articles publiés seront vérifiés lors de l’affichage.",
+                      "Published articles will be checked when displayed.",
+                    )}
+                  </p>
+                ) : autoLinks.size ? (
+                  <ul>
+                    {[...autoLinks].map(([href, phrase]) => (
+                      <li key={href}>
+                        {phrase} →{" "}
+                        {keywordIndex.find((row) => row.path === href)?.title ??
+                          href}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>
+                    {l(
+                      "Aucune expression ne correspond pour le moment à un autre article publié. Les liens apparaîtront automatiquement dès sa publication.",
+                      "No phrase currently matches another published article. Links will appear automatically when the target is published.",
+                    )}
+                  </p>
+                )}
+              </div>
+            </fieldset>
+          )}
           {entry.kind !== "page" && entry.kind !== "article" && (
             <FieldsDisabled.Provider value={busy}>
               <section className="cms-panel">
@@ -827,8 +989,8 @@ function DocumentEditor({
           {entry.kind === "article" && (
             <p className="p-help">
               {l(
-                "Chaque titre de niveau 2 devient une partie, avec son lien dans le sommaire de la page.",
-                "Each level-2 heading becomes a part, with its link in the page’s table of contents.",
+                "Chaque titre H2 crée une partie du sommaire. Les boutons + Bouton RDV et + Formulaire ajoutent un bloc après le paragraphe sélectionné.",
+                "Each H2 heading creates a table of contents entry. Use + Booking button or + Question form to add a block after the selected paragraph.",
               )}
             </p>
           )}
@@ -866,6 +1028,7 @@ function DocumentEditor({
             </div>
           )}
           <RichEditor
+            article={entry.kind === "article"}
             body={initial.document.body}
             onChange={(body) => change("body", body)}
             media={media}
@@ -1315,7 +1478,7 @@ function DocumentEditor({
         onClose={() => setPreview(false)}
         title={l("Aperçu du brouillon · privé", "Draft preview · private")}
       >
-        <DraftPreview content={previewContent} />
+        <DraftPreview content={previewContent} index={keywordIndex} />
       </Dialog>
       <Dialog
         wide
@@ -1477,7 +1640,13 @@ async function translationAddress(entry: EditorialEntry) {
   );
   return { legacyId: entry.legacyId, slug: item?.slug };
 }
-function DraftPreview({ content }: { content: PublishedDocument }) {
+function DraftPreview({
+  content,
+  index,
+}: {
+  content: PublishedDocument;
+  index: EditorialSummary[];
+}) {
   const l = useWords(),
     [ready, setReady] = useState(false);
   useEffect(() => {
@@ -1490,7 +1659,7 @@ function DraftPreview({ content }: { content: PublishedDocument }) {
         <Suspense
           fallback={<p>{l("Chargement de la page…", "Loading page…")}</p>}
         >
-          <SitePagePreview content={content} />
+          <SitePagePreview content={content} index={index} />
         </Suspense>
       </LocaleProvider>
     </div>
